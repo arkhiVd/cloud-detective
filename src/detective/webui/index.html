@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Detective</title>
+<style>
+  :root {
+    --bg:#0a0d12; --panel:#12161f; --panel-2:#181e2a; --line:#222b3a; --line-2:#2c3850;
+    --text:#e9edf4; --muted:#8b95a8; --faint:#5c6678;
+    --crit:#ff5d55; --high:#ff5d55; --med:#ffb224; --low:#4cc38a; --ok:#4cc38a; --info:#58a6ff;
+    --accent:#4c8dff; --accent-ink:#fff; --ai:#a78bfa;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.5);
+  }
+  * { box-sizing:border-box; margin:0; }
+  html,body { max-width:100%; overflow-x:hidden; }
+  body { background:var(--bg); color:var(--text);
+         font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(800px 320px at 70% -80px, rgba(76,141,255,.09), transparent),
+               radial-gradient(600px 280px at 15% -60px, rgba(167,139,250,.06), transparent); }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 20px 64px; }
+
+  /* ---------- header ---------- */
+  header { position:sticky; top:0; z-index:20; background:rgba(10,13,18,.82);
+           backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .bar { max-width:1180px; margin:0 auto; padding:12px 20px;
+         display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .brand h1 { font-size:18px; font-weight:700; letter-spacing:-.01em; line-height:1.2; }
+  .brand .dot { color:var(--accent); }
+  .brand .tag { color:var(--muted); font-size:11.5px; display:block; }
+  .hmeta { display:flex; gap:8px; flex-wrap:wrap; }
+  .hchip { border:1px solid var(--line); background:var(--panel);
+           border-radius:8px; padding:4px 10px; font-size:12px; color:var(--muted); }
+  .hchip b { color:var(--text); font-weight:650; margin-left:4px; }
+  .bar .spacer { flex:1; }
+  .btn { border:1px solid var(--line-2); background:var(--panel-2); color:var(--text);
+         padding:7px 13px; border-radius:8px; font-size:13px; cursor:pointer;
+         display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+         box-shadow:0 1px 0 rgba(255,255,255,.03) inset; }
+  .btn:hover { border-color:#3a4a68; background:#202a3c; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .btn.primary:hover { background:#3d7cf0; }
+  .btn.ai { border-color:#4b3d78; background:rgba(167,139,250,.12); color:#c4b0ff; }
+  .btn.ai:hover { background:rgba(167,139,250,.2); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.icon { padding:7px 9px; }
+
+  /* ---------- hero ---------- */
+  .hero { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+          gap:14px; margin:22px 0 10px; }
+  .kpi { background:linear-gradient(180deg,var(--panel-2),var(--panel));
+         border:1px solid var(--line); border-radius:14px; padding:18px;
+         box-shadow:var(--shadow); position:relative; overflow:hidden; }
+  .kpi .label { color:var(--muted); font-size:11.5px; text-transform:uppercase;
+                letter-spacing:.07em; font-weight:650; }
+  .kpi .value { font-size:34px; font-weight:720; margin-top:8px; letter-spacing:-.02em; }
+  .kpi .value small { font-size:14px; color:var(--faint); font-weight:500; }
+  .kpi .foot { color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .kpi.b-red { border-top:2px solid var(--crit); }
+  .kpi.b-amber { border-top:2px solid var(--med); }
+  .kpi.b-green { border-top:2px solid var(--ok); }
+  .kpi.b-blue { border-top:2px solid var(--accent); }
+  .gauge-wrap { display:flex; align-items:center; gap:16px; margin-top:4px; }
+  .gauge-wrap svg { flex-shrink:0; }
+  .grade { font-size:13px; font-weight:650; }
+  .sevrow { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .sevpill { font-size:12px; font-weight:650; padding:3px 9px; border-radius:20px; }
+  .sevpill.H { color:var(--crit); background:rgba(255,93,85,.13); }
+  .sevpill.M { color:var(--med); background:rgba(255,178,36,.12); }
+  .sevpill.L { color:var(--low); background:rgba(76,195,138,.12); }
+
+  .caps { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 20px; }
+  .cap { font-size:12px; color:var(--muted); border:1px solid var(--line);
+         border-radius:20px; padding:4px 12px; background:var(--panel); }
+  .cap b { color:var(--text); font-weight:600; }
+
+  /* ---------- sections ---------- */
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px;
+            padding:18px 20px; margin-bottom:16px; box-shadow:var(--shadow); }
+  .sec-head { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  section h2 { font-size:12.5px; color:var(--muted); text-transform:uppercase;
+               letter-spacing:.07em; font-weight:700; }
+  .sec-head .count { color:var(--faint); font-size:12.5px; }
+  .sec-head .grow { flex:1; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:860px){ .grid2 { grid-template-columns:1fr; } }
+  .grid2 section { margin-bottom:16px; }
+
+  /* ---------- recommendations ---------- */
+  .recos { display:flex; flex-direction:column; gap:10px; }
+  .reco { display:flex; align-items:center; gap:14px; background:var(--panel-2);
+          border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .reco .rank { font-size:15px; font-weight:700; color:var(--faint); width:20px; text-align:center; }
+  .reco .body { flex:1; min-width:0; }
+  .reco .t { font-weight:600; font-size:14px; }
+  .reco .m { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .impact { font-size:12px; font-weight:650; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+  .impact.risk { color:var(--crit); background:rgba(255,93,85,.12); }
+  .impact.med { color:var(--med); background:rgba(255,178,36,.12); }
+  .impact.save { color:var(--low); background:rgba(76,195,138,.12); }
+
+  /* ---------- charts ---------- */
+  .chart svg { display:block; width:100%; height:auto; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:10px; font-size:12.5px; color:var(--muted); }
+  .legend .sw { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; }
+  .hbars { display:flex; flex-direction:column; gap:10px; }
+  .hbar { display:grid; grid-template-columns:110px 1fr 36px; gap:10px; align-items:center; font-size:13px; }
+  .hbar .lab { color:var(--muted); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hbar .track { background:var(--panel-2); border-radius:6px; height:14px; overflow:hidden; }
+  .hbar .fill { height:100%; border-radius:6px; min-width:2px; }
+  .hbar .n { color:var(--text); font-variant-numeric:tabular-nums; font-weight:600; }
+
+  /* ---------- inventory cards ---------- */
+  .invcards { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; }
+  .inv { background:var(--panel-2); border:1px solid var(--line); border-radius:12px;
+         padding:14px; text-align:center; }
+  .inv .ic { font-size:24px; }
+  .inv .n { font-size:24px; font-weight:700; margin-top:4px; }
+  .inv .lab { color:var(--muted); font-size:12px; margin-top:2px; }
+  .inv .d { font-size:11.5px; margin-top:2px; }
+  .delta-up { color:var(--crit); } .delta-down { color:var(--low); }
+
+  /* ---------- findings cards ---------- */
+  .fcards { display:flex; flex-direction:column; gap:10px; }
+  .fcard { display:flex; gap:14px; background:var(--panel-2); border:1px solid var(--line);
+           border-left-width:3px; border-radius:10px; padding:12px 14px; }
+  .fcard.HIGH { border-left-color:var(--crit); }
+  .fcard.MEDIUM { border-left-color:var(--med); }
+  .fcard.LOW { border-left-color:var(--low); }
+  .fcard .svc { font-size:22px; width:34px; text-align:center; flex-shrink:0; padding-top:2px; }
+  .fcard .body { flex:1; min-width:0; }
+  .fcard .t { font-weight:600; font-size:14px; }
+  .fcard .meta { display:flex; gap:8px; flex-wrap:wrap; margin-top:5px; align-items:center; }
+  .mchip { font-size:11.5px; color:var(--muted); background:var(--panel);
+           border:1px solid var(--line); border-radius:6px; padding:2px 8px;
+           font-family:ui-monospace,Menlo,monospace; }
+  .fcard .d { color:var(--muted); font-size:12.5px; margin-top:6px; display:none; }
+  .fcard.open .d { display:block; }
+  .fcard .acts { display:flex; flex-direction:column; gap:4px; align-items:flex-end;
+                 justify-content:center; flex-shrink:0; }
+  .chip { font-size:11px; font-weight:700; letter-spacing:.03em; padding:3px 8px;
+          border-radius:6px; display:inline-block; }
+  .chip.HIGH { color:var(--crit); background:rgba(255,93,85,.13); }
+  .chip.MEDIUM { color:var(--med); background:rgba(255,178,36,.13); }
+  .chip.LOW { color:var(--low); background:rgba(76,195,138,.13); }
+  .chip.ai { color:var(--ai); background:rgba(167,139,250,.14); }
+  .link { color:var(--accent); background:none; border:0; cursor:pointer;
+          font-size:12.5px; padding:3px 8px; border-radius:6px; white-space:nowrap; }
+  .link:hover { background:rgba(76,141,255,.12); }
+  .link.ai { color:var(--ai); } .link.ai:hover { background:rgba(167,139,250,.12); }
+  .empty { color:var(--muted); padding:8px 0; }
+  .f-detail { color:var(--muted); font-size:13px; margin-top:3px; }
+
+  /* ---------- chat ---------- */
+  .chat-sec { border-color:#33406a; background:linear-gradient(180deg,#151b2c,var(--panel)); }
+  .chat-sec h2 { color:#a9b6d8; }
+  #chatlog { display:flex; flex-direction:column; gap:10px; margin-bottom:12px;
+             max-height:460px; overflow-y:auto; }
+  #chatlog:empty { display:none; }
+  .msg { padding:11px 14px; border-radius:10px; max-width:88%;
+         white-space:pre-wrap; word-wrap:break-word; font-size:14px; line-height:1.5; }
+  .msg.user { background:#26375a; align-self:flex-end; border:1px solid #31456d; }
+  .msg.assistant { background:var(--panel-2); align-self:flex-start; border:1px solid var(--line); }
+  .msg .tools { color:var(--faint); font-size:12px; margin-top:8px;
+                border-top:1px solid var(--line); padding-top:6px; }
+  #chatform { display:flex; gap:10px; }
+  #chatinput { flex:1; background:var(--bg); border:1px solid var(--line-2);
+               border-radius:9px; color:var(--text); padding:11px 14px; font-size:14px; }
+  #chatinput:focus { outline:none; border-color:var(--accent); }
+  #chatstatus { color:var(--muted); font-size:13px; margin-top:10px; min-height:18px; }
+  .suggest { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .sug { font-size:12.5px; color:var(--muted); border:1px solid var(--line-2);
+         background:var(--panel-2); border-radius:20px; padding:5px 13px; cursor:pointer; }
+  .sug:hover { color:var(--text); border-color:var(--accent); }
+  .thinking::after { content:""; animation:dots 1.4s steps(4,end) infinite; }
+  @keyframes dots { 0%{content:""} 25%{content:"."} 50%{content:".."} 75%{content:"..."} }
+
+  /* ---------- architecture ---------- */
+  #archedit { display:flex; gap:8px; }
+  #archedit input { flex:1; background:var(--bg); border:1px solid var(--line-2);
+    border-radius:8px; padding:10px 12px; color:var(--text); font:inherit; }
+  #archedit input:focus { outline:none; border-color:var(--accent); }
+  #arch-preview { border:1px solid var(--line); border-radius:10px; background:#fff;
+                  overflow:auto; max-height:72vh; resize:vertical; margin-top:12px; }
+  #arch-preview svg { display:block; width:100%; height:auto; min-width:900px; }
+  #arch-empty { color:var(--muted); font-size:13.5px; padding:22px 0; text-align:center; }
+
+  /* ---------- login ---------- */
+  #login { display:none; text-align:center; padding:100px 0; }
+  #login .card { display:inline-block; background:var(--panel); border:1px solid var(--line);
+                 border-radius:16px; padding:44px 52px; box-shadow:var(--shadow); }
+  #login h1 { font-size:24px; margin-bottom:6px; }
+  #login p { color:var(--muted); margin-bottom:10px; max-width:380px; }
+  #login .caps { justify-content:center; margin:16px 0 24px; }
+
+  /* ---------- modal ---------- */
+  .overlay { display:none; position:fixed; inset:0; z-index:50;
+             background:rgba(4,6,10,.7); backdrop-filter:blur(4px);
+             align-items:center; justify-content:center; padding:20px; }
+  .overlay.open { display:flex; }
+  .modal { background:var(--panel); border:1px solid var(--line-2); border-radius:14px;
+           width:100%; max-width:470px; padding:24px; box-shadow:var(--shadow); }
+  .modal h3 { font-size:16px; margin-bottom:4px; }
+  .modal .hint { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+  .field input, .field select { width:100%; background:var(--bg); border:1px solid var(--line-2);
+           border-radius:8px; color:var(--text); padding:10px 12px; font-size:14px; }
+  .field input:focus, .field select:focus { outline:none; border-color:var(--accent); }
+  .keystate { font-size:12.5px; margin-top:6px; }
+  .keystate.set { color:var(--ok); } .keystate.unset { color:var(--med); }
+  .checks { display:flex; flex-wrap:wrap; gap:10px 16px; }
+  .ck { display:inline-flex; align-items:center; gap:7px; font-size:13.5px; cursor:pointer; }
+  .ck input { width:auto; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .scopesel { background:var(--panel); border:1px solid var(--line-2); border-radius:8px;
+           color:var(--text); padding:8px 10px; font-size:13px; }
+  .codebox { background:var(--bg); border:1px solid var(--line-2); border-radius:8px;
+           padding:10px 12px; font-size:11.5px; line-height:1.45; overflow-x:auto;
+           white-space:pre; color:var(--text); max-height:180px; }
+  .acct-row { display:flex; align-items:center; gap:10px; padding:9px 12px;
+           border:1px solid var(--line-2); border-radius:8px; margin-bottom:8px;
+           font-size:13.5px; }
+  .acct-row .aid { font-weight:600; }
+  .acct-row .alab { color:var(--muted); }
+  .acct-row .grow { flex:1; }
+
+  #toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%);
+           background:var(--panel-2); border:1px solid var(--line-2); color:var(--text);
+           padding:11px 18px; border-radius:10px; font-size:14px; z-index:60;
+           opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:var(--shadow); }
+  #toast.show { opacity:1; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <h1>Cloud <span style="color:var(--accent)">Detective</span></h1>
+    <p>AI-powered AWS security &amp; cost optimization platform</p>
+    <div class="caps">
+      <span class="cap">✦ Agentic AI</span><span class="cap">◈ Architecture discovery</span>
+      <span class="cap">24+ detectors</span><span class="cap">Cost analysis</span>
+    </div>
+    <button class="btn primary" onclick="signIn()">Sign in</button>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <h1>Cloud<span class="dot">·</span>Detective</h1>
+        <span class="tag">AI-powered AWS security &amp; cost platform</span>
+      </div>
+      <div class="hmeta" id="hmeta"></div>
+      <div class="spacer"></div>
+      <button class="btn ai" id="aiscanbtn" onclick="aiScan()" title="AI investigates the account and records extra findings">✦ AI scan</button>
+      <select id="scan-scope" class="scopesel" title="Which accounts the next scan covers" style="display:none">
+        <option value="">All accounts</option>
+      </select>
+      <button class="btn" id="scanbtn" onclick="runScan()">↻ Scan</button>
+      <button class="btn" onclick="openArch()">◈ Architecture</button>
+      <button class="btn" title="Member accounts" onclick="openAccounts()">⛁ Accounts</button>
+      <button class="btn icon" title="Settings" onclick="openSettings()">⚙</button>
+      <button class="btn icon" title="Sign out" onclick="signOut()">⎋</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="hero" id="hero"></div>
+    <div class="caps">
+      <span class="cap"><b>✦ Agentic AI</b> investigation</span>
+      <span class="cap"><b>◈ Architecture</b> discovery &amp; AI editing</span>
+      <span class="cap"><b>24+</b> security &amp; cost detectors</span>
+      <span class="cap"><b>Cost</b> anomaly watch</span>
+      <span class="cap"><b>Multi-account</b> ready</span>
+    </div>
+
+    <section id="reco-sec" style="display:none">
+      <div class="sec-head"><h2>Top things to fix</h2>
+        <span class="count">highest risk &amp; savings first</span></div>
+      <div class="recos" id="recos"></div>
+    </section>
+
+    <section class="chat-sec">
+      <div class="sec-head"><h2>✦ Ask Cloud Detective</h2>
+        <span class="count">agentic AI · investigates your live account, read-only</span></div>
+      <div id="chatlog"></div>
+      <form id="chatform">
+        <input id="chatinput" type="text" maxlength="2000" autocomplete="off"
+               placeholder="Ask anything about your account's security, cost, or architecture…">
+        <button type="submit" class="btn primary" id="chatsend">Ask</button>
+      </form>
+      <div class="suggest" id="chatsuggest">
+        <span class="sug" onclick="suggest(this)">Which security groups are exposed to the internet?</span>
+        <span class="sug" onclick="suggest(this)">Why did my cost change this week?</span>
+        <span class="sug" onclick="suggest(this)">Show unencrypted EBS volumes</span>
+        <span class="sug" onclick="suggest(this)">What should I fix first?</span>
+      </div>
+      <div id="chatstatus"></div>
+    </section>
+
+    <div class="grid2">
+      <section>
+        <div class="sec-head"><h2>Cost trend</h2><span class="count" id="trend-note"></span></div>
+        <div class="chart" id="costtrend"><div class="empty">No cost data yet</div></div>
+      </section>
+      <section>
+        <div class="sec-head"><h2>Cost by service</h2><span class="count" id="donut-note"></span></div>
+        <div class="chart" id="costdonut"><div class="empty">No cost data yet</div></div>
+      </section>
+    </div>
+
+    <div class="grid2">
+      <section>
+        <div class="sec-head"><h2>Findings by severity</h2></div>
+        <div class="hbars" id="sevchart"></div>
+      </section>
+      <section>
+        <div class="sec-head"><h2>Findings by service</h2></div>
+        <div class="hbars" id="svcchart"></div>
+      </section>
+    </div>
+
+    <section id="arch-sec">
+      <div class="sec-head"><h2>◈ Infrastructure</h2>
+        <span class="count" id="arch-status"></span><span class="grow"></span>
+        <button class="btn" onclick="openArch()">Generate diagram</button></div>
+      <div id="arch-actions" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+      <div id="arch-empty">Discover your live AWS architecture — auto-generated draw.io diagram
+        with data-flow edges, findings overlay, and AI editing.</div>
+      <div id="arch-preview" style="display:none"></div>
+      <form id="archedit" style="display:none;margin-top:10px">
+        <input id="archedit-input" type="text" maxlength="500" autocomplete="off"
+               placeholder="Ask AI to edit the diagram — e.g. connect the API to the findings table, add a note about data flow">
+        <button type="submit" class="btn primary" id="archedit-send">✎ Edit</button>
+      </form>
+      <div id="archedit-status" class="f-detail"></div>
+      <div id="arch-summary" class="f-detail" style="margin-top:12px;white-space:pre-wrap"></div>
+    </section>
+
+    <section>
+      <div class="sec-head"><h2>Resources</h2><span class="count" id="inv-note"></span></div>
+      <div class="invcards" id="inventory"></div>
+    </section>
+
+    <section>
+      <div class="sec-head"><h2>Open findings</h2><span class="count" id="findings-count"></span>
+        <span class="grow"></span><span class="count">click a card for details</span></div>
+      <div class="fcards" id="findings"></div>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="settings-overlay">
+  <div class="modal">
+    <h3>Model provider</h3>
+    <p class="hint">The chat agent runs on an external OpenAI-compatible API.
+       Your key is stored encrypted (SSM SecureString) and never shown again.</p>
+    <div class="field">
+      <label>Provider</label>
+      <select id="s-provider" onchange="onProviderChange()">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="zai">Z.ai (GLM)</option>
+        <option value="custom">Custom</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>API base URL</label>
+      <input id="s-base" type="text" placeholder="https://…">
+    </div>
+    <div class="field">
+      <label>Model</label>
+      <input id="s-model" type="text" placeholder="model id">
+    </div>
+    <div class="field">
+      <label>API key</label>
+      <input id="s-key" type="password" placeholder="paste key (leave blank to keep current)">
+      <div class="keystate" id="s-keystate"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeSettings()">Cancel</button>
+      <button class="btn primary" id="s-save" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="accounts-overlay">
+  <div class="modal" style="max-width:640px">
+    <h3>⛁ Member accounts</h3>
+    <p class="hint">Onboard another AWS account so scans, chat, and
+       architecture diagrams can reach it (read-only). Create the role
+       below in the <b>target</b> account, then paste its ARN here.</p>
+    <div id="acct-list"></div>
+    <details id="acct-howto">
+      <summary style="cursor:pointer;margin:10px 0 6px;font-weight:600">How to create the role in the target account</summary>
+      <p class="hint">1 · Create an IAM role named <code id="acct-rolename"></code> with this trust policy:</p>
+      <pre class="codebox" id="acct-trust"></pre>
+      <button class="btn" style="margin:4px 0 10px" onclick="copyText('acct-trust')">Copy trust policy</button>
+      <p class="hint">2 · Attach the AWS-managed policies
+        <code>job-function/ViewOnlyAccess</code> and <code>SecurityAudit</code>,
+        plus this inline policy for cost/metrics reads:</p>
+      <pre class="codebox" id="acct-extra"></pre>
+      <button class="btn" style="margin:4px 0 10px" onclick="copyText('acct-extra')">Copy inline policy</button>
+      <p class="hint">Or one command from the repo:
+        <code>cd terraform/member-role &amp;&amp; terraform apply</code>
+        with <code>trusted_role_arns</code> set to the list above.</p>
+    </details>
+    <div class="field">
+      <label>Role ARN</label>
+      <input id="acct-arn" type="text" placeholder="arn:aws:iam::123456789012:role/cloud-detective-readonly">
+    </div>
+    <div class="field">
+      <label>Label (optional)</label>
+      <input id="acct-label" type="text" maxlength="60" placeholder="e.g. production">
+    </div>
+    <div class="keystate" id="acct-status"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAccounts()">Close</button>
+      <button class="btn primary" id="acct-add" onclick="addAccount()">Validate &amp; add</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="arch-overlay">
+  <div class="modal">
+    <h3>Generate architecture diagram</h3>
+    <p class="hint">Discovers your live resources (read-only) and builds a
+       draw.io diagram you can download or export as PNG.</p>
+    <div class="field">
+      <label>Account</label>
+      <select id="arch-account"><option value="">home</option></select>
+    </div>
+    <div class="field">
+      <label>Regions</label>
+      <div id="arch-regions" class="checks"></div>
+    </div>
+    <div class="field">
+      <label>Include</label>
+      <div class="checks">
+        <label class="ck"><input type="checkbox" id="arch-network" checked> Network</label>
+        <label class="ck"><input type="checkbox" id="arch-serverless" checked> Serverless</label>
+        <label class="ck"><input type="checkbox" id="arch-data" checked> Data</label>
+        <label class="ck"><input type="checkbox" id="arch-cost"> Cost overlay</label>
+        <label class="ck"><input type="checkbox" id="arch-ai"> AI summary</label>
+        <label class="ck"><input type="checkbox" id="arch-findings"> Findings overlay</label>
+        <label class="ck"><input type="checkbox" id="arch-optimize"> ✦ AI optimize layout</label>
+      </div>
+    </div>
+    <div class="field">
+      <label>Global services (S3 …)</label>
+      <div class="checks">
+        <label class="ck"><input type="radio" name="arch-global" value="all" checked> All</label>
+        <label class="ck"><input type="radio" name="arch-global" value="connected"> Connected to shown regions only</label>
+        <label class="ck"><input type="radio" name="arch-global" value="none"> Hide</label>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeArch()">Cancel</button>
+      <button class="btn primary" id="arch-gen" onclick="generateArch()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

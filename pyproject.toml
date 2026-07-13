@@ -1,0 +1,9 @@
+[project]
+name = "cloud-detective"
+version = "0.1.0"
+description = "Serverless AWS cost, inventory, and posture detective"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
