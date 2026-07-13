@@ -37,8 +37,9 @@ and diagram generation are deterministic, read-only, and fixture-tested;
 AI is additive (chat, summaries) and never required. The finding lifecycle
 (new/open/resolved) lives in DynamoDB.
 
-> Note: chat + AI features call an external OpenAI-compatible provider
-> because AWS Free-tier accounts block Bedrock inference. Only the LLM call
+> Note: chat + AI features call an external OpenAI-compatible provider,
+> keeping the platform independent of Bedrock availability in the target
+> account. Only the LLM call
 > leaves the account; all AWS reads run in-Lambda on a read-only IAM role.
 
 ## Layout
